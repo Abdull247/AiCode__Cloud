@@ -68,5 +68,15 @@ internal fun JsonObject.intOrZero(key: String): Int =
 internal fun JsonObject.booleanOrFalse(key: String): Boolean =
     (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: false
 
+internal fun JsonObject.booleanOrTrue(key: String): Boolean =
+    (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: true
+
+internal fun JsonObject.longOrZero(key: String): Long =
+    (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull() ?: 0L
+
+/** JsonNull content reads as the text "null"; treat it and blank as absent. */
+internal fun JsonObject.stringOrNullValue(key: String): String? =
+    stringOrNull(key)?.takeUnless { it.isBlank() || it == "null" }
+
 internal fun JsonObject.arrayOrEmpty(key: String): JsonArray =
     this[key] as? JsonArray ?: JsonArray(emptyList())

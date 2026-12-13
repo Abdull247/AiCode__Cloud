@@ -52,7 +52,11 @@ app.get('/', (_req, res) => {
 
 app.use((error, _req, res, _next) => {
   const message = String(error?.message ?? 'Server error');
-  const status = error?.type === 'entity.too.large' ? 413 : 500;
+  const status = error?.type === 'entity.too.large'
+    ? 413
+    : Number.isInteger(error?.status)
+      ? error.status
+      : 500;
   res.status(status).json({ error: message });
 });
 

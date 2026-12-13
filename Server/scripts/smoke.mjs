@@ -46,21 +46,23 @@ process.env.AICODE_API_KEY = 'test-key';
 process.env.AICODE_DATA_DIR = dataDir;
 
 const config = loadConfig();
-config.providers = [
-  {
-    id: 'main',
-    name: 'Fake',
-    type: 'openai',
-    baseUrl: `http://127.0.0.1:${port}`,
-    apiPath: 'v1/chat/completions',
-    apiKeyEnv: 'AICODE_API_KEY',
-    model: 'fake',
-    models: ['fake'],
-    temperature: null,
-    maxOutputTokens: 512,
-    customHeaders: {}
-  }
-];
+const fakeVendor = {
+  id: 'main',
+  name: 'Fake',
+  type: 'openai',
+  enabled: true,
+  baseUrl: `http://127.0.0.1:${port}`,
+  apiPath: 'v1/chat/completions',
+  apiKeyEnv: 'AICODE_API_KEY',
+  model: 'fake',
+  defaultModel: 'fake',
+  models: [{ id: 'fake', name: 'Fake', enabled: true, contextWindow: null, description: '' }],
+  temperature: null,
+  maxOutputTokens: 512,
+  customHeaders: {}
+};
+config.vendors = [fakeVendor];
+config.providers = [fakeVendor];
 
 const store = createStore(config);
 const session = store.ensure('smoke-session', 'Smoke test');

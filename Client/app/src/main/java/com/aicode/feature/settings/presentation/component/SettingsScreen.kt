@@ -410,6 +410,8 @@ fun SettingsScreen(
     var showBackgroundSheet by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showResetTokenStats by remember { mutableStateOf(false) }
+    // Selected vendor on the cloud Ai vendors page (null shows the list).
+    var selectedServerVendorId by remember { mutableStateOf<String?>(null) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val expanded = maxWidth >= SettingsTwoPaneMinWidth
@@ -662,6 +664,11 @@ fun SettingsScreen(
                         androidx.hilt.navigation.compose.hiltViewModel(key = "market-subagents")
                     else -> null
                 }
+            // Cloud mode: vendors and models come from the server catalog.
+            val catalogViewModel: com.aicode.feature.server.presentation.ServerCatalogViewModel =
+                androidx.hilt.navigation.compose.hiltViewModel()
+            val catalogList by catalogViewModel.list.collectAsStateWithLifecycle()
+            val catalogDetail by catalogViewModel.detail.collectAsStateWithLifecycle()
             if (marketViewModel != null) {
                 val marketType = when (current) {
                     SettingsSection.SkillMarket ->
@@ -708,14 +715,25 @@ fun SettingsScreen(
                 },
                 actions = {
                     when (current) {
+                        // The catalog is read-only in the cloud app: reload instead of add.
                         SettingsSection.Providers -> IconButton(
-                            onClick = {
-                                providerPresetPrefill = null
-                                showAddProviderSheet = true
-                            },
+                            onClick = { catalogViewModel.reload() },
+                            enabled = !catalogList.loading && !catalogList.refreshing,
                             modifier = Modifier.onboardingTarget(OnboardingStep.PROVIDER_ADD)
                         ) {
-                            Icon(FeatherIcons.Plus, contentDescription = stringResource(R.string.settings_add_provider))
+                            if (catalogList.loading || catalogList.refreshing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    FeatherIcons.RefreshCw,
+                                    contentDescription = "Reload AI vendors",
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                         SettingsSection.Mcp -> {
                             IconButton(onClick = { viewModel.reloadMcp() }) {
@@ -938,17 +956,30 @@ fun SettingsScreen(
                     todoDisplayPosition = todoDisplayPosition,
                     onSelectTodoDisplayPosition = { viewModel.setTodoDisplayPosition(it) }
                 )
-                SettingsSection.Providers -> ProvidersSection(
-                    providers = providers,
-                    onEdit = {
-                        editingProvider = it
-                        section = SettingsSection.ProviderEditor
-                    },
-                    onDelete = { viewModel.deleteProvider(it.id) },
-                    onReorder = { fromIndex, toIndex ->
-                        viewModel.reorderProviders(fromIndex, toIndex)
+                SettingsSection.Providers -> {
+                    val vendorId = selectedServerVendorId
+                    if (vendorId == null) {
+                        com.aicode.feature.server.presentation.ServerVendorsSection(
+                            state = catalogList,
+                            onReload = { catalogViewModel.reload() },
+                            onOpenVendor = { id ->
+                                selectedServerVendorId = id
+                                catalogViewModel.openVendor(id)
+                            }
+                        )
+                    } else {
+                        com.aicode.feature.server.presentation.ServerVendorDetailSection(
+                            state = catalogDetail,
+                            onBack = {
+                                selectedServerVendorId = null
+                                catalogViewModel.closeVendor()
+                            },
+                            onReload = { catalogViewModel.openVendor(vendorId) },
+                            onReloadModels = { catalogViewModel.loadModels(force = true) },
+                            onQueryChange = { catalogViewModel.setModelQuery(it) }
+                        )
                     }
-                )
+                }
                 SettingsSection.DefaultModels -> DefaultModelsSection(
                     providers = providers,
                     visionProviderId = visionProviderId,
@@ -1713,78 +1744,6 @@ internal fun SettingsMenu(
                 onClick = { onOpen(SettingsSection.Providers) },
                 modifier = Modifier.onboardingTarget(OnboardingStep.CONFIG_PROVIDER)
             )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Cpu,
-                title = stringResource(SettingsSection.DefaultModels.titleRes),
-                onClick = { onOpen(SettingsSection.DefaultModels) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Box,
-                title = stringResource(SettingsSection.Mcp.titleRes),
-                onClick = { onOpen(SettingsSection.Mcp) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Book,
-                title = stringResource(SettingsSection.Skills.titleRes),
-                onClick = { onOpen(SettingsSection.Skills) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Users,
-                title = stringResource(SettingsSection.SubAgents.titleRes),
-                onClick = { onOpen(SettingsSection.SubAgents) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.MessageSquare,
-                title = stringResource(SettingsSection.Prompts.titleRes),
-                onClick = { onOpen(SettingsSection.Prompts) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Tool,
-                title = stringResource(SettingsSection.AvailableTools.titleRes),
-                subtitle = stringResource(R.string.settings_available_tools_subtitle),
-                onClick = { onOpen(SettingsSection.AvailableTools) }
-            )
-        }
-
-        // -- Runtime environment --
-        SettingsGroupHeader(text = stringResource(R.string.settings_category_environment))
-        SettingsGroup {
-            SettingsRow(
-                icon = FeatherIcons.Zap,
-                title = stringResource(SettingsSection.ExecutionChannel.titleRes),
-                onClick = { onOpen(SettingsSection.ExecutionChannel) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.HardDrive,
-                title = stringResource(SettingsSection.Container.titleRes),
-                onClick = { onOpen(SettingsSection.Container) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Globe,
-                title = stringResource(SettingsSection.Proxy.titleRes),
-                onClick = { onOpen(SettingsSection.Proxy) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Server,
-                title = stringResource(SettingsSection.RemoteServers.titleRes),
-                onClick = { onOpen(SettingsSection.RemoteServers) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Cloud,
-                title = stringResource(SettingsSection.RemoteEnvironments.titleRes),
-                subtitle = stringResource(R.string.settings_remote_environments_subtitle),
-                onClick = { onOpen(SettingsSection.RemoteEnvironments) }
-            )
         }
 
         // -- Permissions & background --
@@ -1813,21 +1772,9 @@ internal fun SettingsMenu(
         SettingsGroupHeader(text = stringResource(R.string.settings_category_data))
         SettingsGroup {
             SettingsRow(
-                icon = FeatherIcons.BarChart2,
-                title = stringResource(SettingsSection.TokenStats.titleRes),
-                onClick = { onOpen(SettingsSection.TokenStats) }
-            )
-            SettingsDivider()
-            SettingsRow(
                 icon = FeatherIcons.PieChart,
                 title = stringResource(SettingsSection.Storage.titleRes),
                 onClick = { onOpen(SettingsSection.Storage) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Activity,
-                title = stringResource(SettingsSection.PerfPanel.titleRes),
-                onClick = { onOpen(SettingsSection.PerfPanel) }
             )
             SettingsDivider()
             SettingsRow(

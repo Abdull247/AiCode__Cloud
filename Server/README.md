@@ -49,6 +49,10 @@ All AI settings live in `config/`. The app loads them from `GET /api/config`.
 `config/provider.json` accepts `"type": "openai" | "anthropic" | "gemini"`.
 `baseUrl` plus `apiPath` form the endpoint. Change `"active"` to switch provider.
 
+Each vendor has a stable `id`, an `enabled` flag and a `models` list. Each model has
+its own `id`, `name`, `enabled` and `contextWindow`. Only enabled vendors with a key
+in their `apiKeyEnv` can run. The app reads the vendors from `/api/vendors`.
+
 ## 3. Endpoints
 
 Every path except `/api/health` needs the password:
@@ -61,7 +65,11 @@ Authorization: Bearer <SERVER_PASSWORD>
 | --- | --- | --- |
 | GET | `/api/health` | No password. Liveness check. |
 | GET | `/api/config` | Provider list, models, enabled tools |
-| GET | `/api/providers` | Providers only |
+| GET | `/api/providers` | Providers only (old shape, models as ids) |
+| GET | `/api/vendors` | Vendor list with `id`, `enabled` and model count |
+| GET | `/api/vendors/:id` | One vendor with every model |
+| GET | `/api/vendors/:id/models` | Models of one vendor. `?q=` text filter |
+| GET | `/api/models` | All models. `?providerId=` and `?q=` filters |
 | GET | `/api/settings` | Same as `/api/config` |
 | GET | `/api/tools` | Enabled tool names |
 | GET | `/api/sessions` | Chat list |
@@ -69,8 +77,15 @@ Authorization: Bearer <SERVER_PASSWORD>
 | GET | `/api/sessions/:id` | Chat with all messages |
 | DELETE | `/api/sessions/:id` | Delete a chat |
 | POST | `/api/chat` | Run the agent, answer as Server-Sent Events |
-| GET | `/api/runs/:sessionId` | Status and live text of the last run |
+| GET | `/api/runs/:sessionId` | Status, live text and final output of the last run |
 | POST | `/api/sessions/:id/stop` | Stop the running agent |
+| GET | `/api/files?path=.` | List one workspace folder |
+| GET | `/api/files/tree?path=.&depth=2` | Nested file tree |
+| GET | `/api/files/content?path=...` | Read one text file |
+| PUT | `/api/files/content` | Write a file `{ "path", "content" }` |
+| POST | `/api/files` | Create `{ "path", "type": "file"|"folder", "content" }` |
+| POST | `/api/files/rename` | Rename or move `{ "from", "to" }` |
+| DELETE | `/api/files?path=...` | Delete a file or folder |
 
 ### Chat request
 
@@ -86,6 +101,9 @@ Authorization: Bearer <SERVER_PASSWORD>
 
 `history` is used only the first time a session is seen. The server stores its own
 copy under `data/chats/<id>.json`.
+
+The run does not stop when the phone disconnects. The app reads `/api/runs/:sessionId`
+when it comes back and shows the finished answer.
 
 ### Stream events
 

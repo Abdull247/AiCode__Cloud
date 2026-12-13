@@ -15,6 +15,7 @@ import com.aicode.feature.server.data.ServerRunState
 import com.aicode.feature.server.data.ServerSettingsRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -213,7 +214,8 @@ class RemoteAgentWorkflow @Inject constructor(
         onProgress: suspend (String, String) -> Unit
     ): ServerRunState? {
         if (sessionId.isBlank()) return null
-        connectivity.awaitOnline()
+        // Pause until the data connection is back, but never wait forever.
+        withTimeoutOrNull(RECOVERY_TIMEOUT_MS) { connectivity.awaitOnline() } ?: return null
         val deadline = System.currentTimeMillis() + RECOVERY_TIMEOUT_MS
         var missingChecks = 0
         var lastText = ""
@@ -221,12 +223,12 @@ class RemoteAgentWorkflow @Inject constructor(
         while (System.currentTimeMillis() < deadline) {
             // A dead network here is not a missing run: wait, do not count it.
             if (!connectivity.hasInternet()) {
-                connectivity.awaitOnline()
+                withTimeoutOrNull(RECOVERY_TIMEOUT_MS) { connectivity.awaitOnline() } ?: return null
                 continue
             }
             val run = api.fetchRun(config.url, config.password, sessionId).getOrNull()
             if (run == null && !connectivity.hasInternet()) {
-                connectivity.awaitOnline()
+                withTimeoutOrNull(RECOVERY_TIMEOUT_MS) { connectivity.awaitOnline() } ?: return null
                 continue
             }
             if (run == null || run.status == "none") {

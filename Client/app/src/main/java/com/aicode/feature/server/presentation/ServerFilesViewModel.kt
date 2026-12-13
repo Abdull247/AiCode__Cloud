@@ -60,6 +60,7 @@ class ServerFilesViewModel @Inject constructor(
     private var loadingPath: String? = null
     private var loadedOnce = false
     private var loadJob: Job? = null
+    private var baseUrl: String = ""
 
     fun ensureLoaded() {
         if (loadedOnce) return
@@ -71,6 +72,7 @@ class ServerFilesViewModel @Inject constructor(
         if (loadJob?.isActive == true) return
         _state.value = _state.value.copy(loading = true, error = null)
         loadJob = viewModelScope.launch {
+            baseUrl = ServerSettingsRepository.normalizeUrl(settings.config().url)
             val snapshot = catalog.loadTree(force)
             val tree = snapshot.data
             if (tree == null) {
@@ -148,10 +150,8 @@ class ServerFilesViewModel @Inject constructor(
     }
 
     /** Full URL of a preview link, so the phone can open it in a browser or viewer. */
-    fun absolutePreviewUrl(previewUrl: String): String {
-        val base = ServerSettingsRepository.normalizeUrl(settings.config().url)
-        return if (previewUrl.startsWith("http")) previewUrl else "$base$previewUrl"
-    }
+    fun absolutePreviewUrl(previewUrl: String): String =
+        if (previewUrl.startsWith("http")) previewUrl else "$baseUrl$previewUrl"
 
     private fun openPreview(previewUrl: String) {
         val url = absolutePreviewUrl(previewUrl)

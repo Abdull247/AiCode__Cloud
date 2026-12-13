@@ -102,11 +102,12 @@ class CreateWorkspaceViewModel @Inject constructor(
                 },
                 onFailure = { e ->
                     FileLogger.e(TAG, "创建工作区失败 kind=$kind name=$rawName", e)
+                    val raw = e.message.orEmpty()
                     val msg = when {
-                        e.message == "create_failed" -> context.getString(R.string.workspace_create_failed)
-                        e.message?.startsWith("server:") == true ->
+                        raw == "create_failed" -> context.getString(R.string.workspace_create_failed)
+                        raw.startsWith("server:") ->
                             "The server could not create the workspace folder: " +
-                                e.message.removePrefix("server:")
+                                raw.removePrefix("server:")
                         else -> context.getString(R.string.workspace_create_scaffold_failed)
                     }
                     _state.update { it.copy(creating = false, error = msg) }

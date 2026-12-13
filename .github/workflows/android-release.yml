@@ -77,7 +77,6 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          build-root-directory: Client
           # Reuse the Gradle build cache to speed up later builds.
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 

@@ -1,8 +1,8 @@
 # CI Signing Setup
 
 The Android app lives in `Client/`, so every workflow runs its shell steps with
-`working-directory: Client` and points Gradle at that folder with
-`build-root-directory: Client`.
+`working-directory: Client`. Steps that take `path:` (upload-artifact, release
+assets) still resolve from the repository root, so they start with `Client/`.
 
 For CI builds and artifacts, see the "CI Automated Builds" and "Known Limitations" sections of
 [Client/README.md](../../Client/README.md). This file covers one thing the main README does not:

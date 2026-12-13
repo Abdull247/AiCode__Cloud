@@ -94,7 +94,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           # The Gradle build root is Client/, not the repository root.
-          build-root-directory: Client
           # PRs use a read-only cache; only pushes to main write back, so PR runs cannot poison the cache.
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 

@@ -84,7 +84,6 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          build-root-directory: Client
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       # beta uses the real signing setup: restore the keystore from secrets to app/aicode.jks and generate keystore.properties,

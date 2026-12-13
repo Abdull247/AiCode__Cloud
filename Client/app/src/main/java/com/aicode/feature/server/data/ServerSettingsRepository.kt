@@ -29,11 +29,6 @@ data class ServerConfig(
 class ServerSettingsRepository @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
-    private companion object {
-        val URL_KEY = stringPreferencesKey("server_url")
-        val PASSWORD_KEY = stringPreferencesKey("server_password")
-    }
-
     val configFlow: Flow<ServerConfig> = context.serverPreferences.data.map { prefs ->
         ServerConfig(
             url = prefs[URL_KEY].orEmpty(),
@@ -55,6 +50,9 @@ class ServerSettingsRepository @Inject constructor(
     }
 
     companion object {
+        private val URL_KEY = stringPreferencesKey("server_url")
+        private val PASSWORD_KEY = stringPreferencesKey("server_password")
+
         /** Accepts `host:port`, `http://host:port` or `https://host`, and drops trailing slashes. */
         fun normalizeUrl(raw: String): String {
             var value = raw.trim().trimEnd('/')

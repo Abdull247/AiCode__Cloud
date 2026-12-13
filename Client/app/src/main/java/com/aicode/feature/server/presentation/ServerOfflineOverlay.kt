@@ -1,8 +1,8 @@
 package com.aicode.feature.server.presentation
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -24,14 +24,16 @@ import androidx.compose.ui.unit.dp
 /**
  * Covers the chat input bar while the server is unreachable.
  *
- * It uses [BoxScope.matchParentSize], so the overlay takes exactly the box size of the
- * input bar instead of asking for more height. The chat layout never grows upwards.
+ * The caller passes `Modifier.matchParentSize()`, so the overlay takes exactly the box
+ * size of the input bar instead of asking for more height. The chat layout never grows
+ * upwards when the server goes offline.
  */
 @Composable
-fun BoxScope.ServerOfflineOverlay(
+fun ServerOfflineOverlay(
     status: ServerStatus,
     onReconnect: () -> Unit,
-    onChangeServer: () -> Unit = {}
+    onChangeServer: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     var showHelp by remember { mutableStateOf(false) }
     var reconnecting by remember { mutableStateOf(false) }
@@ -45,15 +47,14 @@ fun BoxScope.ServerOfflineOverlay(
     val checking = status == ServerStatus.CHECKING
 
     Surface(
-        // matchParentSize: does not measure larger than the input bar underneath.
-        modifier = Modifier.matchParentSize(),
+        modifier = modifier,
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         tonalElevation = 3.dp
     ) {
         Row(
             modifier = Modifier
-                .matchParentSize()
+                .fillMaxSize()
                 .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)

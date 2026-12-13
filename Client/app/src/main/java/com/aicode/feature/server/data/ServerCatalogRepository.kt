@@ -29,8 +29,8 @@ class ServerCatalogRepository @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val prefs = context.getSharedPreferences("server_catalog_cache", Context.MODE_PRIVATE)
 
-    private fun <T> write(key: String, value: T) {
-        runCatching { prefs.edit().putString(key, json.encodeToString(value)).apply() }
+    private fun write(key: String, encoded: String) {
+        runCatching { prefs.edit().putString(key, encoded).apply() }
     }
 
     private inline fun <reified T> read(key: String): T? {
@@ -46,7 +46,7 @@ class ServerCatalogRepository @Inject constructor(
         }
         val fresh = api.fetchVendors(config.url, config.password)
         fresh.getOrNull()?.let { list ->
-            write(KEY_VENDORS, list)
+            write(KEY_VENDORS, json.encodeToString(list))
             return Snapshot(list, fromCache = false)
         }
         return Snapshot(cached, fromCache = true, error = fresh.exceptionOrNull()?.message ?: "Cannot reach the server")
@@ -61,7 +61,7 @@ class ServerCatalogRepository @Inject constructor(
         }
         val fresh = api.fetchVendor(config.url, config.password, id)
         fresh.getOrNull()?.let { vendor ->
-            write(key, vendor)
+            write(key, json.encodeToString(vendor))
             return Snapshot(vendor, fromCache = false)
         }
         return Snapshot(cached, fromCache = true, error = fresh.exceptionOrNull()?.message ?: "Cannot reach the server")
@@ -76,7 +76,7 @@ class ServerCatalogRepository @Inject constructor(
         }
         val fresh = api.fetchModels(config.url, config.password, providerId, query)
         fresh.getOrNull()?.let { list ->
-            if (query.isBlank()) write(key, list)
+            if (query.isBlank()) write(key, json.encodeToString(list))
             return Snapshot(list, fromCache = false)
         }
         return Snapshot(cached, fromCache = true, error = fresh.exceptionOrNull()?.message ?: "Cannot reach the server")
@@ -90,7 +90,7 @@ class ServerCatalogRepository @Inject constructor(
         }
         val fresh = api.fetchTree(config.url, config.password)
         fresh.getOrNull()?.let { tree ->
-            write(KEY_TREE, tree)
+            write(KEY_TREE, json.encodeToString(tree))
             return Snapshot(tree, fromCache = false)
         }
         return Snapshot(cached, fromCache = true, error = fresh.exceptionOrNull()?.message ?: "Cannot reach the server")
@@ -105,7 +105,7 @@ class ServerCatalogRepository @Inject constructor(
         }
         val fresh = api.fetchDirectory(config.url, config.password, path)
         fresh.getOrNull()?.let { listing ->
-            write(key, listing)
+            write(key, json.encodeToString(listing))
             return Snapshot(listing, fromCache = false)
         }
         return Snapshot(cached, fromCache = true, error = fresh.exceptionOrNull()?.message ?: "Cannot reach the server")
@@ -120,7 +120,7 @@ class ServerCatalogRepository @Inject constructor(
         }
         val fresh = api.fetchFileContent(config.url, config.password, path)
         fresh.getOrNull()?.let { file ->
-            write(key, file)
+            write(key, json.encodeToString(file))
             return Snapshot(file, fromCache = false)
         }
         return Snapshot(cached, fromCache = true, error = fresh.exceptionOrNull()?.message ?: "Cannot reach the server")

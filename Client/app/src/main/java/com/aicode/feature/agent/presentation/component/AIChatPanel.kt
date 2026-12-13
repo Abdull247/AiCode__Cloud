@@ -1794,7 +1794,9 @@ fun AIChatPanel(
             com.aicode.feature.server.presentation.ServerOfflineOverlay(
                 status = serverStatus,
                 onReconnect = { serverConnection.reconnect() },
-                onChangeServer = { serverConnection.resetServer() }
+                onChangeServer = { serverConnection.resetServer() },
+                // Same box as the input bar: the overlay never adds height.
+                modifier = Modifier.matchParentSize()
             )
             }
             } // 悬浮层结束

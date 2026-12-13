@@ -328,27 +328,9 @@ fun ChatDrawerContent(
                     onLongClick = { menuSession = it },
                     onOpenSearchHit = onOpenSearchHit
                 )
-                1 -> FileBrowserTab(
-                    state = browseState,
-                    expandedPaths = expandedPaths,
-                    expandingPath = expandingPath,
-                    fileOpPaths = fileOpPaths,
-                    clipboard = clipboard,
-                    onToggleExpand = onToggleExpand,
-                    onOpenFile = onOpenFile,
-                    onRefresh = onRefreshBrowse,
-                    onCreateFile = onCreateFile,
-                    onCreateFolder = onCreateFolder,
-                    onRenameEntry = onRenameEntry,
-                    onDeleteEntry = onDeleteEntry,
-                    onCopyEntry = onCopyEntry,
-                    onCutEntry = onCutEntry,
-                    onPasteEntry = onPasteEntry,
-                    onClearClipboard = onClearClipboard,
-                    onImportFiles = onImportFiles,
-                    onImportFolder = onImportFolder,
-                    onCopyPath = onCopyPath
-                )
+                // The app runs on the server now. The file tab reads the real
+                // server workspace through the API, with its own offline cache.
+                1 -> com.aicode.feature.server.presentation.ServerFilesTab()
             }
         }
 

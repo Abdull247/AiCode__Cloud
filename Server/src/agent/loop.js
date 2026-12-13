@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { createTools } from '../tools/index.js';
 import { streamChat } from '../providers/index.js';
 import { buildSystemPrompt } from './prompt.js';
@@ -10,7 +12,10 @@ const MAX_TEXT_EVENT_CHARS = 6000;
  * or maxIterations is reached. Every step is reported through emit(type, data).
  */
 export async function runAgent({ config, store, session, request, emit, signal }) {
-  const tools = createTools(config);
+  // A workspace is a folder under the workspace root. The phone sends the folder
+  // name as projectRoot, so tools and the prompt stay inside that project.
+  const workspaceRoot = workspaceForRun(config, request.projectRoot);
+  const tools = createTools(config, workspaceRoot);
   const providerConfig = resolveProvider(config, request.providerId);
   const provider = {
     ...providerConfig,
@@ -24,7 +29,7 @@ export async function runAgent({ config, store, session, request, emit, signal }
     currentFile: request.currentFile,
     selectedCode: request.selectedCode,
     language: request.language,
-    projectRoot: config.data.workspace
+    projectRoot: workspaceRoot
   });
 
   session.messages.push({ role: 'user', content: request.message, at: Date.now() });
@@ -119,10 +124,35 @@ export async function runAgent({ config, store, session, request, emit, signal }
       store.save(session);
     }
 
-    emit('failed', { error: `Stopped after ${config.server.maxIterations} model turns.` });
+    // The step budget is a safety net, not a normal end. Say so in a way the user can act on.
+    emit('failed', {
+      error:
+        `The task hit the step limit (${config.server.maxIterations} model turns). ` +
+        'Send "continue" to keep going, or raise server.maxIterations in config/server.json.'
+    });
   } catch (error) {
     emit('failed', { error: String(error?.message ?? error) });
   }
+}
+
+/**
+ * Turn a requested workspace name into a folder under the workspace root. Only a
+ * plain folder name is accepted; anything else falls back to the workspace root.
+ */
+function workspaceForRun(config, requested) {
+  const base = path.resolve(config.data.workspace);
+  const name = String(requested ?? '').trim();
+  if (!name || name === '.' || name.includes('/') || name.includes('\\') || name.startsWith('.')) {
+    return base;
+  }
+  const abs = path.resolve(base, name);
+  if (abs !== base && !abs.startsWith(`${base}${path.sep}`)) return base;
+  try {
+    if (!fs.statSync(abs).isDirectory()) return base;
+  } catch {
+    return base;
+  }
+  return abs;
 }
 
 /** Keep the stored history small. The first user message stays as context. */

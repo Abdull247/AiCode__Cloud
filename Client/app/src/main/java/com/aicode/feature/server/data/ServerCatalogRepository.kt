@@ -82,6 +82,25 @@ class ServerCatalogRepository @Inject constructor(
         return Snapshot(cached, fromCache = true, error = fresh.exceptionOrNull()?.message ?: "Cannot reach the server")
     }
 
+    /** Every model of every vendor, cached for the chat model sheet. */
+    suspend fun loadAllModels(force: Boolean): Snapshot<List<ServerModel>> {
+        val cached = read<List<ServerModel>>(KEY_ALL_MODELS).orEmpty()
+        val config = settings.config()
+        if (!config.isConfigured) {
+            return Snapshot(cached, fromCache = true, error = "The server is not set up")
+        }
+        val fresh = api.fetchAllModels(config.url, config.password)
+        fresh.getOrNull()?.let { list ->
+            write(KEY_ALL_MODELS, json.encodeToString(list))
+            return Snapshot(list, fromCache = false)
+        }
+        return Snapshot(cached, fromCache = true, error = fresh.exceptionOrNull()?.message ?: "Cannot reach the server")
+    }
+
+    /** Vendor ids in the saved catalog. Used to avoid sending an unknown vendor to the server. */
+    fun cachedVendorIds(): Set<String> =
+        read<List<ServerVendor>>(KEY_VENDORS).orEmpty().mapTo(mutableSetOf()) { it.id }
+
     suspend fun loadTree(force: Boolean): Snapshot<ServerFileEntry?> {
         val cached = read<ServerFileEntry>(KEY_TREE)
         val config = settings.config()
@@ -133,6 +152,7 @@ class ServerCatalogRepository @Inject constructor(
 
     private companion object {
         const val KEY_VENDORS = "vendors"
+        const val KEY_ALL_MODELS = "models_all"
         const val KEY_TREE = "file_tree"
         const val KEY_VENDOR_PREFIX = "vendor_"
         const val KEY_MODELS_PREFIX = "models_"

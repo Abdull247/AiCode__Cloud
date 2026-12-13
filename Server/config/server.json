@@ -1,6 +1,6 @@
 {
   "name": "AiCode Server",
-  "maxIterations": 12,
+  "maxIterations": 200,
   "deltaThrottleMs": 60,
   "maxBodyBytes": 2097152,
   "sessionHistoryLimit": 80

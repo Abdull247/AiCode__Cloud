@@ -10,6 +10,8 @@ import com.aicode.feature.workspace.domain.model.Workspace
 import com.aicode.feature.workspace.domain.project.AndroidProjectSpec
 import com.aicode.feature.workspace.domain.project.AndroidTemplateRenderer
 import com.aicode.feature.workspace.domain.project.ProjectScaffoldService
+import com.aicode.feature.server.data.ServerApiClient
+import com.aicode.feature.server.data.ServerSettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +33,9 @@ data class CreateWorkspaceUiState(
 class CreateWorkspaceViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val workspaceRepository: WorkspaceRepository,
-    private val scaffoldService: ProjectScaffoldService
+    private val scaffoldService: ProjectScaffoldService,
+    private val serverApi: ServerApiClient,
+    private val serverSettings: ServerSettingsRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CreateWorkspaceUiState())
@@ -71,6 +75,14 @@ class CreateWorkspaceViewModel @Inject constructor(
             val result = runCatching {
                 val ws = workspaceRepository.createWorkspace(rawName)
                     ?: error("create_failed")
+                // A workspace is a real folder under the server workspace. Create it
+                // first, so the agent and the file tree see the project straight away.
+                val serverConfig = serverSettings.config()
+                if (serverConfig.isConfigured) {
+                    val folder = ws.name.replace(Regex("[^A-Za-z0-9._-]"), "-")
+                    val created = serverApi.createWorkspace(serverConfig.url, serverConfig.password, folder)
+                    created.exceptionOrNull()?.let { throw IllegalStateException("server:${it.message}") }
+                }
                 onSwitchConfirmed()
                 workspaceRepository.selectWorkspace(ws.name)
                 when (kind) {
@@ -90,8 +102,11 @@ class CreateWorkspaceViewModel @Inject constructor(
                 },
                 onFailure = { e ->
                     FileLogger.e(TAG, "创建工作区失败 kind=$kind name=$rawName", e)
-                    val msg = when (e.message) {
-                        "create_failed" -> context.getString(R.string.workspace_create_failed)
+                    val msg = when {
+                        e.message == "create_failed" -> context.getString(R.string.workspace_create_failed)
+                        e.message?.startsWith("server:") == true ->
+                            "The server could not create the workspace folder: " +
+                                e.message.removePrefix("server:")
                         else -> context.getString(R.string.workspace_create_scaffold_failed)
                     }
                     _state.update { it.copy(creating = false, error = msg) }

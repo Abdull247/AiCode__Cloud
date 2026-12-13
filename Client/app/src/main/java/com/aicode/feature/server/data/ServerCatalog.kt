@@ -98,6 +98,11 @@ data class ServerDirectoryListing(
 data class ServerFileContent(
     val path: String = "",
     val content: String = "",
+    /** True when the file is binary. [content] is empty for these files. */
+    val binary: Boolean = false,
+    val mimeType: String = "",
+    /** Short-lived link for an image or PDF preview. */
+    val previewUrl: String? = null,
     val size: Long = 0,
     val modifiedAt: Long = 0
 )

@@ -81,7 +81,7 @@ export function loadConfig() {
       name: server.name ?? 'AiCode Server',
       port: Number(process.env.PORT ?? server.port ?? 8787),
       host: process.env.HOST ?? server.host ?? '0.0.0.0',
-      maxIterations: Number(server.maxIterations ?? 12),
+      maxIterations: Number(server.maxIterations ?? 100),
       deltaThrottleMs: Number(server.deltaThrottleMs ?? 60),
       maxBodyBytes: Number(server.maxBodyBytes ?? 2 * 1024 * 1024),
       sessionHistoryLimit: Number(server.sessionHistoryLimit ?? 80)

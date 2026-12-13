@@ -958,27 +958,23 @@ fun SettingsScreen(
                 )
                 SettingsSection.Providers -> {
                     val vendorId = selectedServerVendorId
-                    if (vendorId == null) {
-                        com.aicode.feature.server.presentation.ServerVendorsSection(
-                            state = catalogList,
-                            onReload = { catalogViewModel.reload() },
-                            onOpenVendor = { id ->
-                                selectedServerVendorId = id
-                                catalogViewModel.openVendor(id)
-                            }
-                        )
-                    } else {
-                        com.aicode.feature.server.presentation.ServerVendorDetailSection(
-                            state = catalogDetail,
-                            onBack = {
-                                selectedServerVendorId = null
-                                catalogViewModel.closeVendor()
-                            },
-                            onReload = { catalogViewModel.openVendor(vendorId) },
-                            onReloadModels = { catalogViewModel.loadModels(force = true) },
-                            onQueryChange = { catalogViewModel.setModelQuery(it) }
-                        )
-                    }
+                    com.aicode.feature.server.presentation.ServerVendorPages(
+                        listState = catalogList,
+                        detailState = catalogDetail,
+                        selectedVendorId = vendorId,
+                        onReload = { catalogViewModel.reload() },
+                        onOpenVendor = { id ->
+                            selectedServerVendorId = id
+                            catalogViewModel.openVendor(id)
+                        },
+                        onCloseVendor = {
+                            selectedServerVendorId = null
+                            catalogViewModel.closeVendor()
+                        },
+                        onReloadDetail = { vendorId?.let { catalogViewModel.openVendor(it) } },
+                        onReloadModels = { catalogViewModel.loadModels(force = true) },
+                        onQueryChange = { catalogViewModel.setModelQuery(it) }
+                    )
                 }
                 SettingsSection.DefaultModels -> DefaultModelsSection(
                     providers = providers,

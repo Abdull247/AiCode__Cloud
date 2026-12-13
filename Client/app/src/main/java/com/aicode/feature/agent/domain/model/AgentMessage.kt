@@ -77,6 +77,10 @@ data class AgentContext(
     val modeBeforePlan: AgentMode? = null,
     /** 思考强度（"low"/"medium"/"high"），随每次 LLM 请求传给支持的 provider。 */
     val reasoningEffort: String? = null,
+    /** Vendor id chosen in the chat model sheet. The cloud server picks this vendor. */
+    val providerId: String? = null,
+    /** Model name chosen in the chat model sheet. */
+    val model: String? = null,
     /**
      * 本会话绑定的自定义子代理定义；非空表示这是一个按定义运行的子代理会话，
      * 系统提示词与工具集都按其配置组装（见 [com.aicode.feature.agent.domain.prompt.SystemPromptProvider]）。

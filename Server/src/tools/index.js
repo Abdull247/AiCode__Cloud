@@ -8,8 +8,8 @@ function clip(text, max) {
   return `${value.slice(0, max)}\n... (output cut after ${max} characters)`;
 }
 
-export function createTools(config) {
-  const root = config.tools.fs.root;
+export function createTools(config, rootOverride) {
+  const root = rootOverride || config.tools.fs.root;
 
   function resolveInside(input) {
     const raw = String(input ?? '').trim() || '.';

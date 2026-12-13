@@ -771,6 +771,13 @@ internal fun ReasoningBubble(
             Column {
                 Spacer(Modifier.height(Spacing.sm))
                 val scrollState = rememberScrollState()
+                // Live thinking grows constantly. Keep the newest text in view, so an
+                // open thinking panel shows the full thinking as it is written.
+                LaunchedEffect(scrollState.maxValue, live) {
+                    if (live && scrollState.maxValue > 0) {
+                        scrollState.scrollTo(scrollState.maxValue)
+                    }
+                }
                 val fadeColor = MaterialTheme.colorScheme.background
                 Box(
                     modifier = Modifier.fillMaxWidth()

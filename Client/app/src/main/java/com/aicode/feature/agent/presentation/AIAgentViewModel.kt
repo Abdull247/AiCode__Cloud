@@ -1746,6 +1746,8 @@ class AIAgentViewModel @Inject constructor(
                 mode = mode,
                 modeBeforePlan = sessionDomain?.modeBeforePlan,
                 reasoningEffort = sessionDomain?.reasoningEffort?.apiValue,
+                providerId = sessionDomain?.providerId,
+                model = sessionDomain?.model,
                 agentDefinition = agentDefinition
             )
 

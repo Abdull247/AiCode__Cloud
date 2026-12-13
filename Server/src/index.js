@@ -4,6 +4,7 @@ import { loadEnv } from './env.js';
 import { loadConfig } from './config.js';
 import { createStore } from './store.js';
 import { createRouter } from './routes.js';
+import { checkPreview } from './tokens.js';
 
 loadEnv();
 
@@ -35,6 +36,17 @@ function authorized(req) {
 app.use('/api', (req, res, next) => {
   if (req.path === '/health') {
     next();
+    return;
+  }
+  // The phone opens image and PDF previews as plain URLs, so this one route
+  // accepts a short-lived signed token instead of the password header.
+  if (req.path === '/files/raw') {
+    const ok = checkPreview(password, req.query.path, req.query.expires, req.query.token);
+    if (ok) {
+      next();
+      return;
+    }
+    res.status(401).json({ error: 'The preview link is not valid or has expired' });
     return;
   }
   if (!authorized(req)) {

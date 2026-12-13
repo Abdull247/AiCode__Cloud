@@ -1,8 +1,10 @@
+import fs from 'node:fs';
 import express from 'express';
 import { publicConfig, publicVendor, publicVendorDetail } from './config.js';
 import { sendEvent, openStream } from './sse.js';
 import { runAgent } from './agent/loop.js';
 import { createFileService } from './files.js';
+import { signPreview } from './tokens.js';
 
 export function createRouter({ config, store }) {
   const router = express.Router();
@@ -98,7 +100,48 @@ export function createRouter({ config, store }) {
 
   router.get('/files/content', (req, res, next) => {
     try {
-      res.json(files.read(req.query.path));
+      const file = files.read(req.query.path);
+      if (file.binary) {
+        const { expires, token } = signPreview(process.env.SERVER_PASSWORD ?? '', file.path);
+        const query = new URLSearchParams({
+          path: file.path,
+          expires: String(expires),
+          token
+        });
+        file.previewUrl = `/api/files/raw?${query.toString()}`;
+      }
+      res.json(file);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /** Raw file bytes for an image or PDF preview link. The token is checked before this route. */
+  router.get('/files/raw', (req, res, next) => {
+    try {
+      const file = files.raw(req.query.path);
+      res.setHeader('Content-Type', file.mimeType);
+      res.setHeader('Content-Length', String(file.size));
+      res.setHeader('Cache-Control', 'private, max-age=60');
+      fs.createReadStream(file.abs).pipe(res);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // ── Workspaces ────────────────────────────────────────────────────────────
+  /** Every workspace is a folder under the workspace root. */
+  router.get('/workspaces', (_req, res, next) => {
+    try {
+      res.json(files.listWorkspaces());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/workspaces', (req, res, next) => {
+    try {
+      res.status(201).json(files.createWorkspace(req.body?.name));
     } catch (error) {
       next(error);
     }
@@ -166,6 +209,19 @@ export function createRouter({ config, store }) {
   router.get('/runs/:sessionId', (req, res) => {
     const run = runs.get(req.params.sessionId);
     res.json(run ?? { status: 'none' });
+  });
+
+  /**
+   * Short chat text of a finished run, so a client that reconnects can render the
+   * answer without a second model turn. This is the same shape as /api/runs.
+   */
+  router.get('/runs/:sessionId/output', (req, res) => {
+    const run = runs.get(req.params.sessionId);
+    if (!run?.output) {
+      res.status(404).json({ error: 'No finished output for this session' });
+      return;
+    }
+    res.json(run.output);
   });
 
   router.post('/sessions/:id/stop', (req, res) => {

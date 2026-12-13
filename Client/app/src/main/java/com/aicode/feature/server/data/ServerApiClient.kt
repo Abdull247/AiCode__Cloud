@@ -11,6 +11,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonArray
 import java.util.concurrent.TimeUnit
@@ -87,6 +89,50 @@ class ServerApiClient @Inject constructor(
         return getJson(baseUrl, password, "/api/vendors/$providerId/models$suffix") { body ->
             json.parseToJsonElement(body).jsonArray.mapNotNull { element ->
                 (element as? JsonObject)?.let { parseModel(it, providerId) }
+            }
+        }
+    }
+
+    /** Create one workspace folder under the server workspace root. */
+    suspend fun createWorkspace(
+        baseUrl: String,
+        password: String,
+        name: String
+    ): Result<ServerFileEntry> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = buildJsonObject { put("name", name) }.toString()
+            val request = authorized("${this@ServerApiClient.baseUrl(baseUrl)}/api/workspaces", password)
+                .post(payload.toRequestBody(JSON_MEDIA))
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val message = runCatching {
+                        json.parseToJsonElement(body).jsonObject.stringOrEmpty("error")
+                    }.getOrDefault("")
+                    throw IllegalStateException(
+                        when {
+                            response.code == 401 -> "Wrong server password"
+                            message.isNotBlank() -> message
+                            else -> "Server error ${response.code}"
+                        }
+                    )
+                }
+                parseFileEntry(json.parseToJsonElement(body).jsonObject)
+            }
+        }
+    }
+
+    /** Every model of every vendor. Used by the chat model sheet. */
+    suspend fun fetchAllModels(
+        baseUrl: String,
+        password: String,
+        query: String = ""
+    ): Result<List<ServerModel>> {
+        val suffix = if (query.isBlank()) "" else "?q=${java.net.URLEncoder.encode(query, "UTF-8")}"
+        return getJson(baseUrl, password, "/api/models$suffix") { body ->
+            json.parseToJsonElement(body).jsonArray.mapNotNull { element ->
+                (element as? JsonObject)?.let { parseModel(it, it.stringOrEmpty("providerId")) }
             }
         }
     }
@@ -168,6 +214,9 @@ class ServerApiClient @Inject constructor(
         ServerFileContent(
             path = root.stringOrEmpty("path"),
             content = root.stringOrEmpty("content"),
+            binary = root.booleanOrFalse("binary"),
+            mimeType = root.stringOrEmpty("mimeType"),
+            previewUrl = root.stringOrNullValue("previewUrl"),
             size = root.longOrZero("size"),
             modifiedAt = root.longOrZero("modifiedAt")
         )

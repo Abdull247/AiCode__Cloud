@@ -1478,10 +1478,13 @@ fun AIChatPanel(
                                 retainedStreamingText = null
                                 retainedStreamingReasoning = null
                             }
-                            val lastMsg = messages.lastOrNull()
+                            // The last assistant message, even when tool messages follow it.
+                            // A tool call in the same turn used to keep the stream tail alive
+                            // beside the saved message, so the summary showed twice.
+                            val lastMsg = messages.lastOrNull { it.role == MessageRole.ASSISTANT }
                             // 本轮助手消息是否已经在消息列表中正式就位渲染：
-                            // 只有末尾消息是 ASSISTANT 且正文与思考前缀吻合，才代表本轮输出已落库进 messages 列表
-                            val isAssistantSettled = lastMsg?.role == MessageRole.ASSISTANT && run {
+                            // 只有最后一条 ASSISTANT 消息正文与思考前缀吻合，才代表本轮输出已落库进 messages 列表
+                            val isAssistantSettled = lastMsg != null && run {
                                 val currentText = streamingText ?: retainedStreamingText
                                 val currentReasoning = streamingReasoning ?: retainedStreamingReasoning
                                 val textSettled = if (currentText.isNullOrBlank()) {
@@ -1533,11 +1536,9 @@ fun AIChatPanel(
                             // 思考过程同样走打字机：与回复文本共用同一速率自适应逻辑。
                             // 正文开始输出（streamingText 非空）即视为思考结束：思考打字机立即收尾，
                             // 避免思考还没打完、正文已开始导致两者叠着慢慢打。
-                            val typewriterReasoningText = rememberTypewriterStreamingText(
-                                text = displayStreamingReasoning ?: "",
-                                active = streamingReasoning != null && streamingText == null,
-                                sessionKey = currentSessionId
-                            ).text
+                            // Live thinking shows the full text as it arrives. A typewriter
+                            // here made the open thinking view trail word by word.
+                            val typewriterReasoningText = displayStreamingReasoning.orEmpty()
 
                             // 忙碌状态指示器：在没有正文/思考流式输出、未在压缩、未被权限弹窗或询问挂起时展示。
                             // 工具正在执行或模型正在准备工具时，文案会由 thinkingLabel 动态呈现为对应场景（如「正在读取文件」）；
@@ -1564,7 +1565,7 @@ fun AIChatPanel(
                                         showTimer = reasoningLive,
                                         durationMs = reasoningTiming?.let { (start, end) -> end?.minus(start) },
                                         timerStartMs = reasoningTiming?.first,
-                                        preRendered = true,
+                                        preRendered = false,
                                         sessionKey = currentSessionId,
                                         live = reasoningLive,
                                     )
@@ -1709,10 +1710,6 @@ fun AIChatPanel(
                 }
             }
 
-            // Remote mode: the input bar is covered while the server cannot be reached.
-            val serverConnection: com.aicode.feature.server.presentation.ServerConnectionViewModel =
-                androidx.hilt.navigation.compose.hiltViewModel()
-            val serverStatus by serverConnection.status.collectAsStateWithLifecycle()
             Box(modifier = Modifier.fillMaxWidth()) {
             ChatInputBar(
                 value = inputText,
@@ -1790,13 +1787,6 @@ fun AIChatPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onboardingTarget(OnboardingStep.SEND_MESSAGE)
-            )
-            com.aicode.feature.server.presentation.ServerOfflineOverlay(
-                status = serverStatus,
-                onReconnect = { serverConnection.reconnect() },
-                onChangeServer = { serverConnection.resetServer() },
-                // Same box as the input bar: the overlay never adds height.
-                modifier = Modifier.matchParentSize()
             )
             }
             } // 悬浮层结束

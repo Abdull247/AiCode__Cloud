@@ -1,5 +1,13 @@
 package com.aicode.feature.server.presentation
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +24,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,47 +38,125 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.aicode.core.theme.Radius
 import com.aicode.core.theme.Spacing
+import com.aicode.core.ui.FloatingTabBar
+import com.aicode.core.ui.FloatingTabItem
 import com.aicode.feature.server.data.ServerModel
 import com.aicode.feature.server.data.ServerVendor
+import com.aicode.feature.settings.presentation.component.ModelLogoIcon
+import com.aicode.feature.settings.presentation.component.brandLogoRes
+import com.aicode.feature.settings.presentation.component.modelBrandKey
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertCircle
 import compose.icons.feathericons.ArrowLeft
 import compose.icons.feathericons.Check
 import compose.icons.feathericons.ChevronRight
-import compose.icons.feathericons.Cloud
 import compose.icons.feathericons.Cpu
 import compose.icons.feathericons.Lock
+import compose.icons.feathericons.RefreshCw
 import compose.icons.feathericons.Search
+import compose.icons.feathericons.Sliders
 
-/** Ai vendors page. Loads the list from the server and keeps the last copy for offline use. */
+/**
+ * Vendor pages for the Ai vendors setting: the list on one page, and one full
+ * vendor page that slides in over it. The vendor page has a floating bottom bar
+ * with two tabs (Config and Models), like the app did before the cloud split.
+ */
 @Composable
-fun ServerVendorsSection(
+fun ServerVendorPages(
+    listState: VendorListUiState,
+    detailState: VendorDetailUiState,
+    selectedVendorId: String?,
+    onReload: () -> Unit,
+    onOpenVendor: (String) -> Unit,
+    onCloseVendor: () -> Unit,
+    onReloadDetail: () -> Unit,
+    onReloadModels: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AnimatedContent(
+        targetState = selectedVendorId,
+        modifier = modifier.fillMaxSize(),
+        transitionSpec = {
+            val opening = targetState != null
+            val enter = if (opening) {
+                slideInHorizontally(tween(280)) { it } + fadeIn(tween(220))
+            } else {
+                slideInHorizontally(tween(280)) { -it / 3 } + fadeIn(tween(220))
+            }
+            val exit = if (opening) {
+                slideOutHorizontally(tween(280)) { -it / 3 } + fadeOut(tween(180))
+            } else {
+                slideOutHorizontally(tween(280)) { it } + fadeOut(tween(180))
+            }
+            enter togetherWith exit
+        },
+        label = "vendor-page"
+    ) { vendorId ->
+        if (vendorId == null) {
+            VendorListPage(state = listState, onReload = onReload, onOpenVendor = onOpenVendor)
+        } else {
+            ServerVendorDetailSection(
+                state = detailState,
+                onBack = onCloseVendor,
+                onReload = onReloadDetail,
+                onReloadModels = onReloadModels,
+                onQueryChange = onQueryChange
+            )
+        }
+    }
+}
+
+/** The vendor list: brand logo, name, type and model count, enabled state. */
+@Composable
+fun VendorListPage(
     state: VendorListUiState,
     onReload: () -> Unit,
     onOpenVendor: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        if (state.fromCache) {
-            InfoBanner(
-                text = "Showing the saved list. Tap reload for fresh data.",
-                tone = BannerTone.NEUTRAL
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (state.vendors.isEmpty()) "Ai vendors" else "${state.vendors.size} AI vendors",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
             )
+            IconButton(onClick = onReload, enabled = !state.refreshing) {
+                if (state.refreshing) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(FeatherIcons.RefreshCw, contentDescription = "Reload vendors")
+                }
+            }
+        }
+        if (state.fromCache) {
+            InfoBanner(text = "Showing the saved list. Tap reload for fresh data.", error = false)
         }
         state.error?.let { message ->
-            InfoBanner(text = message, tone = BannerTone.ERROR, onRetry = onReload)
+            InfoBanner(text = message, error = true, onRetry = onReload)
         }
         when {
             state.loading -> CenterBox {
@@ -106,7 +194,7 @@ fun ServerVendorsSection(
                 contentPadding = PaddingValues(
                     start = Spacing.lg,
                     end = Spacing.lg,
-                    top = Spacing.sm,
+                    top = Spacing.xs,
                     bottom = Spacing.xl
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -129,22 +217,10 @@ private fun VendorRow(vendor: ServerVendor, onClick: () -> Unit) {
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = vendor.name.take(1).uppercase(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+            VendorLogo(name = vendor.name, size = 38.dp)
             Spacer(Modifier.width(Spacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -171,12 +247,11 @@ private fun VendorRow(vendor: ServerVendor, onClick: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.width(Spacing.sm))
+            Spacer(Modifier.width(Spacing.xs))
             Pill(
                 text = if (vendor.enabled) "Enabled" else "Disabled",
                 color = if (vendor.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.width(Spacing.xs))
             Icon(
                 FeatherIcons.ChevronRight,
                 contentDescription = null,
@@ -187,7 +262,11 @@ private fun VendorRow(vendor: ServerVendor, onClick: () -> Unit) {
     }
 }
 
-/** One vendor with a Details tab and a Models tab. */
+/**
+ * One vendor as a full page: header, two pager pages (Config and Models) and a
+ * floating bottom tab bar. The tab bar removes itself from the content height, so
+ * the pages keep a bottom padding.
+ */
 @Composable
 fun ServerVendorDetailSection(
     state: VendorDetailUiState,
@@ -197,84 +276,106 @@ fun ServerVendorDetailSection(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var tab by remember { mutableIntStateOf(0) }
-    Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(FeatherIcons.ArrowLeft, contentDescription = "Back to vendors")
-            }
-            Text(
-                text = state.vendor?.name ?: "Vendor",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            IconButton(onClick = onReload) {
-                Icon(FeatherIcons.Cloud, contentDescription = "Reload vendor details")
-            }
-        }
-
-        if (state.loading) {
-            CenterBox {
-                CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
-            }
-            return@Column
-        }
-
-        if (state.error != null && state.vendor == null) {
-            CenterBox {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        FeatherIcons.AlertCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                    Spacer(Modifier.height(Spacing.xs))
-                    Text(
-                        state.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    TextButton(onClick = onReload) { Text("Try again") }
+    val pagerState = rememberPagerState { 2 }
+    val tabs = remember {
+        listOf(
+            FloatingTabItem(FeatherIcons.Sliders, "Config"),
+            FloatingTabItem(FeatherIcons.Cpu, "Models")
+        )
+    }
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(FeatherIcons.ArrowLeft, contentDescription = "Back to vendors")
+                }
+                VendorLogo(name = state.vendor?.name.orEmpty(), size = 30.dp)
+                Spacer(Modifier.width(Spacing.xs))
+                Text(
+                    text = state.vendor?.name ?: "Vendor",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                IconButton(onClick = onReload, enabled = !state.loading) {
+                    if (state.loading) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(FeatherIcons.RefreshCw, contentDescription = "Reload vendor details")
+                    }
                 }
             }
-            return@Column
+
+            if (state.loading && state.vendor == null) {
+                CenterBox {
+                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                }
+                return@Column
+            }
+
+            if (state.error != null && state.vendor == null) {
+                CenterBox {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            FeatherIcons.AlertCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        Spacer(Modifier.height(Spacing.xs))
+                        Text(
+                            state.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = onReload) { Text("Try again") }
+                    }
+                }
+                return@Column
+            }
+
+            val vendor = state.vendor ?: return@Column
+            if (state.fromCache) {
+                InfoBanner(text = "Showing saved details. The server is not reachable now.", error = false)
+            }
+            state.error?.let { message ->
+                InfoBanner(text = message, error = true, onRetry = onReload)
+            }
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                pageSpacing = 0.dp
+            ) { page ->
+                if (page == 0) {
+                    VendorDetails(vendor)
+                } else {
+                    VendorModels(
+                        state = state,
+                        onQueryChange = onQueryChange,
+                        onReloadModels = onReloadModels
+                    )
+                }
+            }
         }
 
-        val vendor = state.vendor ?: return@Column
-        Row(
+        FloatingTabBar(
+            pagerState = pagerState,
+            items = tabs,
+            maskColor = MaterialTheme.colorScheme.background,
+            isScrolling = pagerState.isScrollInProgress,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-        ) {
-            SegmentButton(text = "Details", selected = tab == 0, onClick = { tab = 0 })
-            SegmentButton(text = "Models (${state.allModels.size})", selected = tab == 1, onClick = { tab = 1 })
-        }
-
-        if (state.fromCache) {
-            InfoBanner(text = "Showing saved details. The server is not reachable now.", tone = BannerTone.NEUTRAL)
-        }
-        state.error?.let { message ->
-            InfoBanner(text = message, tone = BannerTone.ERROR, onRetry = onReload)
-        }
-
-        if (tab == 0) {
-            VendorDetails(vendor)
-        } else {
-            VendorModels(
-                state = state,
-                onQueryChange = onQueryChange,
-                onReloadModels = onReloadModels
-            )
-        }
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+        )
     }
 }
 
@@ -282,7 +383,12 @@ fun ServerVendorDetailSection(
 private fun VendorDetails(vendor: ServerVendor) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(Spacing.lg),
+        contentPadding = PaddingValues(
+            start = Spacing.lg,
+            end = Spacing.lg,
+            top = Spacing.xs,
+            bottom = 88.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         item {
@@ -293,6 +399,7 @@ private fun VendorDetails(vendor: ServerVendor) {
                 DetailRow("Default model", vendor.defaultModel.ifBlank { "-" })
                 DetailRow("Base URL", vendor.baseUrl.ifBlank { "-" })
                 vendor.apiPath.takeIf { it.isNotBlank() }?.let { DetailRow("API path", it) }
+                vendor.apiKeyEnv.takeIf { it.isNotBlank() }?.let { DetailRow("Key variable", it) }
                 vendor.websiteUrl?.takeIf { it.isNotBlank() }?.let { DetailRow("Website", it) }
             }
         }
@@ -381,7 +488,7 @@ private fun VendorModels(
             }
         }
         when {
-            state.modelsLoading -> CenterBox {
+            state.modelsLoading && state.models.isEmpty() -> CenterBox {
                 CircularProgressIndicator(modifier = Modifier.size(26.dp), strokeWidth = 3.dp)
             }
 
@@ -399,9 +506,9 @@ private fun VendorModels(
                     start = Spacing.lg,
                     end = Spacing.lg,
                     top = Spacing.xs,
-                    bottom = Spacing.xl
+                    bottom = 96.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(state.models, key = { it.id }) { model -> ModelRow(model) }
             }
@@ -420,6 +527,8 @@ private fun ModelRow(model: ServerModel) {
             modifier = Modifier.padding(horizontal = Spacing.md, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            ModelLogoIcon(modelName = model.id, size = 22.dp)
+            Spacer(Modifier.width(Spacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = model.label,
@@ -428,13 +537,15 @@ private fun ModelRow(model: ServerModel) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = model.id,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (model.id != model.label) {
+                    Text(
+                        text = model.id,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             if (model.contextLabel.isNotBlank()) {
                 Spacer(Modifier.width(Spacing.sm))
@@ -448,6 +559,33 @@ private fun ModelRow(model: ServerModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+/** Brand logo of a vendor, with the first letter as the fallback. */
+@Composable
+fun VendorLogo(name: String, size: Dp = 40.dp, modifier: Modifier = Modifier) {
+    val res = if (name.isBlank()) null else brandLogoRes(modelBrandKey(name))
+    Box(
+        modifier = modifier
+            .size(size)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(size / 4)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (res != null) {
+            Image(
+                painter = painterResource(res),
+                contentDescription = null,
+                modifier = Modifier.size(size * 0.6f)
+            )
+        } else {
+            Text(
+                text = name.take(1).uppercase().ifBlank { "?" },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }
@@ -503,48 +641,12 @@ private fun Pill(text: String, color: androidx.compose.ui.graphics.Color? = null
 }
 
 @Composable
-private fun SegmentButton(text: String, selected: Boolean, onClick: () -> Unit) {
-    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = color.copy(alpha = if (selected) 0.14f else 0.06f),
-        modifier = Modifier.clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (selected) {
-                Icon(
-                    FeatherIcons.Check,
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-            }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                color = color
-            )
-        }
-    }
-}
-
-private enum class BannerTone { NEUTRAL, ERROR }
-
-@Composable
 private fun InfoBanner(
     text: String,
-    tone: BannerTone,
+    error: Boolean,
     onRetry: (() -> Unit)? = null
 ) {
-    val color = if (tone == BannerTone.ERROR) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = color.copy(alpha = 0.08f),

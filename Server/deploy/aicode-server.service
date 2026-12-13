@@ -1,0 +1,18 @@
+[Unit]
+Description=AiCode agent server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aicode
+WorkingDirectory=/opt/aicode/Server
+ExecStart=/usr/bin/node src/index.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+# SERVER_PASSWORD, PORT and provider keys are read from /opt/aicode/Server/.env
+# Keep that file readable by the service user only: chmod 600 .env
+
+[Install]
+WantedBy=multi-user.target

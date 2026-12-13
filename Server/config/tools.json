@@ -1,0 +1,16 @@
+{
+  "enabled": ["readFile", "writeFile", "list", "search", "Bash", "webfetch"],
+  "fs": {
+    "root": "workspace",
+    "maxReadBytes": 262144
+  },
+  "shell": {
+    "timeoutMs": 120000,
+    "maxOutputChars": 20000
+  },
+  "web": {
+    "timeoutMs": 20000,
+    "maxChars": 20000,
+    "userAgent": "AiCode-Server/0.1"
+  }
+}

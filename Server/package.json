@@ -1,0 +1,19 @@
+{
+  "name": "aicode-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AiCode remote agent server: runs the AI agent loop on a VPS and streams results to the AiCode mobile client.",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "check": "node --check src/index.js && node --check src/agent/loop.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

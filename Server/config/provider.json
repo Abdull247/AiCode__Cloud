@@ -1,0 +1,18 @@
+{
+  "active": "main",
+  "providers": [
+    {
+      "id": "main",
+      "name": "Main Provider",
+      "type": "openai",
+      "baseUrl": "https://api.openai.com",
+      "apiPath": "v1/chat/completions",
+      "apiKeyEnv": "AICODE_API_KEY",
+      "model": "gpt-4.1-mini",
+      "models": ["gpt-4.1-mini", "gpt-4.1"],
+      "temperature": null,
+      "maxOutputTokens": 4096,
+      "customHeaders": {}
+    }
+  ]
+}

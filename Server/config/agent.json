@@ -1,0 +1,9 @@
+{
+  "systemPromptFile": "prompts/system.md",
+  "maxOutputTokens": 4096,
+  "temperature": null,
+  "reasoningEffort": null,
+  "maxToolResultChars": 20000,
+  "maxHistoryMessages": 80,
+  "shellTimeoutMs": 120000
+}

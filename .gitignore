@@ -37,3 +37,7 @@ log-*.txt
 # Python（模型数据更新脚本）
 __pycache__/
 *.pyc
+# Node server
+Server/node_modules/
+Server/data/
+Server/.env

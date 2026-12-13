@@ -38,12 +38,13 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           # Back up the newly generated files, then clear the workspace and publish as an orphan single commit, keeping machine-generated output off main.
-          cp data/models.json "$RUNNER_TEMP/models.json"
+          # The script writes next to itself: Client/data/models.json.
+          cp Client/data/models.json "$RUNNER_TEMP/models.json"
 
           # Compare against the data branch's existing files; skip when nothing changed (avoid no-op commits).
           git fetch origin data || true
           if git show origin/data:data/models.json > "$RUNNER_TEMP/models.old.json" 2>/dev/null; then
-            if cmp -s "$RUNNER_TEMP/models.old.json" data/models.json; then
+            if cmp -s "$RUNNER_TEMP/models.old.json" Client/data/models.json; then
               echo "Model metadata unchanged; skipping commit"
               exit 0
             fi
@@ -53,6 +54,7 @@ jobs:
           git checkout --orphan data-snapshot
           git rm -rf --cached . > /dev/null
           git clean -fdx > /dev/null
+          # The data branch keeps the file at data/models.json (the app fetches that path), not Client/data/models.json.
           mkdir -p data
           cp "$RUNNER_TEMP/models.json" data/models.json
           git add data/models.json

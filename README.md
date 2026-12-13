@@ -8,11 +8,15 @@ Android app shows the chat and streams the answer from the server.
 | `Client/` | The Android app (Kotlin, Compose, Hilt). The full previous codebase. |
 | `Server/` | The Node.js agent server. Agent loop, providers, tools, JSON config. |
 | `CompletedSteps/` | Reference copies of the steps moved from the app to the server. |
+| `.github/workflows/` | GitHub Actions. They build the app in `Client/`. |
 
 ## Where to start
 
 - Run the server: see [Server/README.md](Server/README.md).
 - Build the app: `cd Client && ./gradlew :app:assembleUniversalDebug`.
+- Build in CI: run the `CI` workflow from the Actions page (or push to `main`).
+  The APK is in the run's artifacts. The app installs as `com.aicode.cloud`
+  (`com.aicode.cloud.debug` for debug), so it sits next to the on-device app.
 - On first start the app asks for the server address and access password. All other
   AI settings (provider, models, tools) come from `Server/config/*.json`.
 

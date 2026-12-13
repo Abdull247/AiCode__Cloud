@@ -57,5 +57,5 @@ jobs:
             echo "::warning::GITCODE_TOKEN is not set; skipping GitCode Release sync. Add it under Settings > Secrets and variables > Actions."
             exit 0
           fi
-          python3 scripts/sync-gitcode-releases.py
+          python3 Client/scripts/sync-gitcode-releases.py
           echo "✓ Release assets synced to https://gitcode.com/${GITCODE_OWNER:-${GITHUB_REPOSITORY%/*}}/${GITCODE_REPO:-${GITHUB_REPOSITORY#*/}}/releases"

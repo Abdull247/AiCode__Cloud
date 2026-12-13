@@ -10,10 +10,13 @@ on:
     # Docs-only/asset changes do not affect the APK; skip them to save time (consistent with ci.yml).
     paths-ignore:
       - '**.md'
-      - 'docs/**'
-      - 'docs-site/**'
-      - 'LICENSE'
+      - 'Client/docs/**'
+      - 'Client/docs-site/**'
+      - 'Client/LICENSE'
       - '.gitignore'
+      # The Node agent server is not part of the Android build.
+      - 'Server/**'
+      - 'CompletedSteps/**'
   # Can be triggered manually from the Actions page to verify the pipeline.
   workflow_dispatch:
 
@@ -26,6 +29,10 @@ jobs:
   build:
     name: Build Beta APK
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # The Android app lives in Client/, so every shell step runs from there.
+        working-directory: Client
 
     steps:
       - name: Checkout
@@ -77,6 +84,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
+          build-root-directory: Client
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       # beta uses the real signing setup: restore the keystore from secrets to app/aicode.jks and generate keystore.properties,
@@ -174,7 +182,8 @@ jobs:
         with:
           name: aicode-beta-${{ github.sha }}
           # Artifacts are retained for 90 days by default; no explicit setting needed.
+          # upload-artifact resolves paths from the repository root, not from defaults.run.working-directory.
           path: |
-            dist/aicode-universal-beta-*.apk
-            dist/aicode-universal-beta-*-mapping.txt
+            Client/dist/aicode-universal-beta-*.apk
+            Client/dist/aicode-universal-beta-*-mapping.txt
           if-no-files-found: error

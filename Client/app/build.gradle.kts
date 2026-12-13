@@ -126,7 +126,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.aicode"
+        // The cloud client uses its own applicationId (com.aicode.cloud) so it installs next to the
+        // original on-device app (com.aicode) instead of replacing it. The namespace and Kotlin package
+        // names stay com.aicode; only the installed identity differs.
+        applicationId = "com.aicode.cloud"
         minSdk = 26
         // targetSdk stays at 28, but PRoot is no longer the blocker: the full proot set is now shipped via jniLibs into nativeLibraryDir
         // (see the sourceSets and packaging.jniLibs comments), so W^X no longer blocks container startup. Before upgrading, still to resolve:
@@ -192,9 +195,9 @@ android {
     }
 
     buildTypes {
-        // debug appends the .debug suffix → applicationId becomes com.aicode.debug, so it can coexist on one device
-        // with the release build (com.aicode) without overwriting it. The IDE no longer uninstalls the installed release when launching debug due to signature mismatch.
-        // Note: with a different applicationId, the debug variant uses /data/data/com.aicode.debug/ as its private directory,
+        // debug appends the .debug suffix → applicationId becomes com.aicode.cloud.debug, so it can coexist on one device
+        // with the release build (com.aicode.cloud) without overwriting it. The IDE no longer uninstalls the installed release when launching debug due to signature mismatch.
+        // Note: with a different applicationId, the debug variant uses /data/data/com.aicode.cloud.debug/ as its private directory,
         // so the rootfs extracted by release and release workspace projects are invisible to debug (they must be re-extracted/re-cloned) — expected isolation.
         debug {
             applicationIdSuffix = ".debug"
@@ -231,7 +234,7 @@ android {
             }
         }
         // beta test build: inherits all release configuration (signing/R8/resource shrinking/proguard) and only appends the .beta suffix
-        // → applicationId becomes com.aicode.beta, coexisting with the release build without overwriting it.
+        // → applicationId becomes com.aicode.cloud.beta, coexisting with the release build without overwriting it.
         // Built and uploaded to Artifacts by .github/workflows/beta.yml on push to main, for verification on test devices.
         create("beta") {
             initWith(getByName("release"))

@@ -10,18 +10,23 @@ on:
     # Note: CI still runs if the push touches any non-ignored path.
     paths-ignore:
       - '**.md'
-      - 'docs/**'
-      - 'docs-site/**'
-      - 'LICENSE'
+      - 'Client/docs/**'
+      - 'Client/docs-site/**'
+      - 'Client/LICENSE'
       - '.gitignore'
+      # The Node agent server is not part of the Android build.
+      - 'Server/**'
+      - 'CompletedSteps/**'
   pull_request:
     branches: [ main ]
     paths-ignore:
       - '**.md'
-      - 'docs/**'
-      - 'docs-site/**'
-      - 'LICENSE'
+      - 'Client/docs/**'
+      - 'Client/docs-site/**'
+      - 'Client/LICENSE'
       - '.gitignore'
+      - 'Server/**'
+      - 'CompletedSteps/**'
   workflow_dispatch:
 
 # Cancel older runs on the same branch when new commits arrive, to save CI minutes.
@@ -33,6 +38,10 @@ jobs:
   build:
     name: Build & Test
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # The Android app lives in Client/, so every shell step runs from there.
+        working-directory: Client
 
     steps:
       - name: Checkout
@@ -84,6 +93,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
+          # The Gradle build root is Client/, not the repository root.
+          build-root-directory: Client
           # PRs use a read-only cache; only pushes to main write back, so PR runs cannot poison the cache.
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
@@ -104,8 +115,9 @@ jobs:
       - name: Upload universal debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: aicode-universal-debug-${{ github.sha }}
-          path: app/build/outputs/apk/universal/debug/app-universal-debug.apk
+          name: aicode-cloud-universal-debug-${{ github.sha }}
+          # upload-artifact resolves paths from the repository root, not from defaults.run.working-directory.
+          path: Client/app/build/outputs/apk/universal/debug/app-universal-debug.apk
           if-no-files-found: error
 
       # Unit tests (Kotlin tests under app/src/test).
